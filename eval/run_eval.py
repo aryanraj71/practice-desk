@@ -319,24 +319,29 @@ def p1(ctx):
     r.raise_for_status()
     res = r.json()["results"]
     ids = [x["chunk_id"] for x in res]
-    docs = {x["document_id"] for x in res}
     ok = (again["outcome"] == "duplicate" and again["document_id"] == first["id"]
-          and renamed["outcome"] == "duplicate" and len(ids) == len(set(ids)) and docs <= {first["id"]} | docs)
+          and renamed["outcome"] == "duplicate" and len(ids) == len(set(ids)))
     steel_docs = [d for d in c.documents(ws) if d["content_sha256"] == first["content_sha256"]]
     ok = ok and len(steel_docs) == 1
     return f"second={again['outcome']}, renamed={renamed['outcome']}, docs_with_same_hash={len(steel_docs)}, unique_hits={len(set(ids))}/{len(ids)}", ok, ""
 
 
 @check("P2", "recovery", "Same filename, different bytes is a new document",
-       "Upload 03_scanned_invoice.png bytes under the name 01_text_invoice.pdf into OCR Lab",
+       "Upload a different valid PDF with unique bytes under the name 01_text_invoice.pdf into OCR Lab",
        "outcome=accepted, new document_id (dedup is by content hash, not filename)")
 def p2(ctx):
     c, ws = ctx["owner"], ctx["ws"][OCR_LAB]
     text_doc = c.ensure_ready(ws, FIX / "04_OCR_And_Recovery" / "01_text_invoice.pdf")
-    item = c.upload(ws, FIX / "04_OCR_And_Recovery" / "timber_invoice_handwritten_page.png", rename="01_text_invoice.pdf")[0]
-    ok = item["outcome"] in ("accepted", "duplicate") and item["document_id"] != text_doc["id"]
-    return f"outcome={item['outcome']}, new_id_differs={item['document_id'] != text_doc['id']}", ok, \
-        "outcome may be 'duplicate' on re-runs (the PNG bytes were uploaded before) — still a different document"
+    src = FIX / "01_Juniper_Transit" / "03_safety_footwear_invoice.pdf"
+    data = src.read_bytes() + f"\n% filename-check {time.time()}\n".encode()
+    r = c.post(f"/api/workspaces/{ws}/documents",
+               files=[("files", (text_doc["filename"], data, "application/pdf"))])
+    r.raise_for_status()
+    item = r.json()["items"][0]
+    final = c.wait_terminal(ws, item["document_id"])
+    different_id = item["document_id"] != text_doc["id"]
+    ok = item["outcome"] == "accepted" and different_id and final["status"] == "ready"
+    return f"outcome={item['outcome']}, new_id_differs={different_id}, final={final['status']}", ok, ""
 
 
 @check("P3", "recovery", "Broken file fails cleanly without blocking other work",
@@ -344,8 +349,15 @@ def p2(ctx):
        "corrupt file → Failed (stage=extraction, permanent, no retries); the valid file → Ready")
 def p3(ctx):
     c, ws = ctx["owner"], ctx["ws"][OCR_LAB]
-    items = c.upload(ws, FIX / "04_OCR_And_Recovery" / "corrupted_invoice_expected_failure.pdf",
-                     FIX / "04_OCR_And_Recovery" / "timber_invoice_handwritten_page.png")
+    src = FIX / "04_OCR_And_Recovery" / "01_text_invoice.pdf"
+    data = src.read_bytes() + f"\n% recovery-check {time.time()}\n".encode()
+    corrupt = FIX / "04_OCR_And_Recovery" / "corrupted_invoice_expected_failure.pdf"
+    r = c.post(f"/api/workspaces/{ws}/documents", files=[
+        ("files", (corrupt.name, corrupt.read_bytes(), "application/pdf")),
+        ("files", ("recovery-valid.pdf", data, "application/pdf")),
+    ])
+    r.raise_for_status()
+    items = r.json()["items"]
     bad = c.wait_terminal(ws, items[0]["document_id"])
     good = c.wait_terminal(ws, items[1]["document_id"])
     ok = bad["status"] == "failed" and bad["failed_stage"] == "extraction" and good["status"] == "ready"
@@ -391,7 +403,7 @@ def p5(ctx):
     final = c.wait_terminal(ws, doc_id)
     r = c.get(f"/api/workspaces/{ws}/search", params={"q": "Mallowleaf Events MVW-0514", "document_id": doc_id})
     found = len(r.json()["results"])
-    ok = ans["status"] != "not_found" and status_during in ("queued", "processing", "ready") and final["status"] == "ready" and found > 0
+    ok = ans["status"] != "not_found" and status_during in ("queued", "processing") and final["status"] == "ready" and found > 0
     return f"answer in {answered_in:.2f}s while new doc was {status_during}; final={final['status']}; new-doc hits={found}", ok, ""
 
 
@@ -429,7 +441,7 @@ def t2(ctx):
     dt = time.time() - t0
     during = ns.get(f"/api/workspaces/{ws_ns}/documents/{doc}").json()["status"]
     final = ns.wait_terminal(ws_ns, doc)
-    ok = ans["status"] != "not_found" and final["status"] == "ready" and dt < 15
+    ok = ans["status"] != "not_found" and during in ("queued", "processing") and final["status"] == "ready" and dt < 15
     return f"Ledgerline answered in {dt:.2f}s while Northstar doc was {during}; Northstar final={final['status']}", ok, ""
 
 
@@ -439,7 +451,7 @@ def write_reports(base: str) -> None:
     payload = {"base_url": base, "ran_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                "passed": sum(c.passed for c in CHECKS), "total": len(CHECKS),
                "checks": [asdict(c) for c in CHECKS]}
-    (out_dir / "latest.json").write_text(json.dumps(payload, indent=2))
+    (out_dir / "latest.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
     lines = ["# Evaluation results", "",
              f"Target: `{base}` · run at {payload['ran_at']} · **{payload['passed']}/{payload['total']} passed**", "",
              "Reproduce: `python eval/run_eval.py --base-url <url>` (see eval/README.md).", "",
@@ -449,7 +461,7 @@ def write_reports(base: str) -> None:
     for c in CHECKS:
         lines.append(f"| {c.id} | {c.area} | {esc(c.title)} | {esc(c.input)} | {esc(c.expected)} | "
                      f"{esc(c.observed)} | {'PASS' if c.passed else 'FAIL'} | {esc(c.note)} |")
-    (ROOT / "eval" / "RESULTS.md").write_text("\n".join(lines) + "\n")
+    (ROOT / "eval" / "RESULTS.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def main() -> int:
@@ -480,4 +492,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
     sys.exit(main())

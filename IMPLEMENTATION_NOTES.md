@@ -129,14 +129,15 @@ the rendered page; `GET …/export.json` returns the full `ExtractionExport` (sc
 | Item | Status | Reproduce |
 |---|---|---|
 | Backend tests | 101 passing (API/tenancy 35, extraction + pipeline 35, search 31) | `cd backend && python -m pytest -q` |
-| End-to-end evaluation | 16/16 passing | `python eval/run_eval.py --base-url <url>` → [eval/RESULTS.md](eval/RESULTS.md) |
+| End-to-end evaluation | 16/16 passing on the hosted demo | `python eval/run_eval.py --base-url https://practice-desk-0ga4.onrender.com` → [eval/RESULTS.md](eval/RESULTS.md) |
 | Frontend | lint + type-check + production build pass | `cd frontend && npm run lint && npm run build` |
-| Deployment | single Docker image + guide | [DEPLOY.md](DEPLOY.md) |
+| Deployment | Render free Docker service and Neon, with durable PostgreSQL object storage | [DEPLOY.md](DEPLOY.md) |
 
-**Not verified in this environment:** the Docker image build itself (no Docker daemon was
-available; the entrypoint runs the same commands used for the local end-to-end run), and the
-optional LLM/vision path against a real provider (no outbound access; covered by tests with a
-stubbed client, including the fallback).
+The Docker image builds and runs on Render. The deployed evaluation covers authenticated
+extraction, retrieval, recovery, and both firm and client isolation against the public URL.
+The optional LLM/vision path against a real provider remains unverified; tests cover the
+stubbed client and fallback behavior. The free service may sleep when idle, and PostgreSQL
+blob storage is intended only for a modest prototype. Production would use S3-compatible object storage.
 
 ## 6. Limitation to address next
 **Semantic recall.** Retrieval is lexical + structural. It is robust on accounting vocabulary

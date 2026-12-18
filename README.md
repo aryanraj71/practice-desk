@@ -6,7 +6,9 @@ page-by-page, source-linked extraction, and ask plain-language questions that ar
 only from that client's Ready documents, with citations that open the exact page with the
 evidence highlighted.
 
-> Reviewer credentials are provided through the private submission form.
+> **Live demo:** [Practice Desk](https://practice-desk-0ga4.onrender.com)  
+> Reviewer credentials are provided through the private submission form. The free host may take
+> about a minute to wake after inactivity.
 
 | Demo user | Firm | Role | Can see |
 |---|---|---|---|
@@ -96,6 +98,10 @@ with backoff, and the document becomes Ready with exactly one copy of its chunks
 
 ## Tests and evaluation
 
+The hosted deployment passed all 16 end-to-end checks in [eval/RESULTS.md](eval/RESULTS.md).
+GitHub Actions also runs the backend and frontend suites. To run the backend suite locally,
+install the Poppler utilities (`pdfinfo`, `pdftotext`) in addition to Tesseract.
+
 ```bash
 cd backend && python -m pytest -q          # 101 tests: API/tenancy, extraction, pipeline, search
 cd backend && ruff check app tests
@@ -134,7 +140,7 @@ S3-compatible object storage is also supported.
 - **Backend:** FastAPI, SQLAlchemy, psycopg 3, PyMuPDF, Tesseract 5 (pytesseract), OpenCV,
   Pillow, NumPy, rapidfuzz, argon2-cffi, boto3, httpx; pytest, ruff.
 - **Frontend:** Next.js, React, TypeScript, Tailwind CSS, Radix UI primitives, TanStack Query,
-  lucide-react, Geist font (self-hosted).
+  lucide-react, system UI font and self-hosted Geist Mono.
 - **Infrastructure:** PostgreSQL 16 (row-level security, full-text search, pg_trgm); optional
   S3-compatible object storage; Docker.
 - **Optional model provider:** any OpenAI-compatible chat/vision endpoint (for example Gemini's
