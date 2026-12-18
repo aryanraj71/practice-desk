@@ -1,0 +1,42 @@
+# Local full stack: docker compose up --build  → http://localhost:7860
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: practicedesk
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./deploy/init-db.sql:/docker-entrypoint-initdb.d/init-db.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 3s
+      retries: 20
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "7860:7860"
+    environment:
+      PD_DATABASE_URL: postgresql+psycopg://pd_app:pd_app_local_only@db:5432/practicedesk
+      PD_ENV: development
+      PD_PUBLIC_BASE_URL: http://localhost:7860
+      PD_TRUSTED_PROXY_HOPS: "1"
+      PD_COOKIE_SECURE: "false"
+      PD_SEED_ON_START: "true"
+      PD_SEED_ARGS: "--with-fixtures"
+      PD_DEMO_PASSWORD: ${PD_DEMO_PASSWORD:?Set a temporary demo password in the environment}
+      PD_FAULT_INJECTION: "index:1"
+      # Optional LLM / vision (OpenAI-compatible). Leave empty for deterministic mode.
+      PD_LLM_BASE_URL: ${PD_LLM_BASE_URL:-}
+      PD_LLM_API_KEY: ${PD_LLM_API_KEY:-}
+      PD_LLM_MODEL: ${PD_LLM_MODEL:-}
+      PD_LLM_VISION_MODEL: ${PD_LLM_VISION_MODEL:-}
+    volumes:
+      - appdata:/app/var
+volumes:
+  pgdata:
+  appdata:

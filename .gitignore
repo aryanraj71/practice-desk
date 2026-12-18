@@ -1,0 +1,16 @@
+node_modules/
+.next/
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.tsbuildinfo
+*.exe
+.pytest_cache/
+.ruff_cache/
+.env
+.env.local
+.env.*
+!.env.example
+backend/var/
+var/

@@ -1,0 +1,45 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 0 0% 100%;
+    --subtle: 215 24% 97.5%;
+    --foreground: 215 29% 17%;
+    --muted: 215 22% 94%;
+    --muted-foreground: 215 14% 42%;
+    --border: 215 19% 89%;
+    --input: 215 17% 83%;
+    --ring: 215 72% 47%;
+    --accent: 215 67% 39%;
+    --accent-foreground: 0 0% 100%;
+    --accent-soft: 215 60% 95%;
+    --danger: 0 68% 46%;
+    --danger-soft: 0 80% 97%;
+    --warn: 32 92% 38%;
+    --warn-soft: 40 95% 95%;
+    --ok: 152 58% 32%;
+    --ok-soft: 150 50% 95%;
+    --info: 200 70% 38%;
+    --info-soft: 200 70% 96%;
+  }
+  * { @apply border-border; }
+  html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+  body { @apply bg-background text-foreground font-sans text-base; }
+  ::selection { background: hsl(var(--accent) / 0.18); }
+  :focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; border-radius: 4px; }
+  .tnum { font-variant-numeric: tabular-nums; }
+}
+
+@layer components {
+  .auth-content h1 { @apply text-[30px] font-semibold leading-tight tracking-tight; }
+  .auth-content form label { @apply text-sm; }
+  .auth-content form input { @apply h-11 px-3 text-base; }
+  .auth-content form button[type="submit"] { @apply h-11 text-base font-semibold; }
+  .skeleton { @apply relative overflow-hidden rounded bg-muted; }
+  .skeleton::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent, hsl(0 0% 100% / 0.6), transparent); animation: shimmer 1.4s infinite; }
+  @keyframes shimmer { 100% { transform: translateX(100%); } }
+  .scroll-thin { scrollbar-width: thin; scrollbar-color: hsl(var(--input)) transparent; }
+}

@@ -1,0 +1,14 @@
+**/node_modules
+**/.next
+**/.venv
+**/venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/var
+**/.env
+**/.env.*
+**/*.exe
+**/*.tsbuildinfo
+.git
+eval/results
